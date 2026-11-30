@@ -1,0 +1,2 @@
+import { defineConfig } from 'vite';
+export default defineConfig({build:{rollupOptions:{input:{popup:'popup.html',offscreen:'offscreen.html',background:'src/background.ts'},output:{entryFileNames:'[name].js'}}}});
