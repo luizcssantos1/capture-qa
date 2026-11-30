@@ -1,0 +1,19 @@
+{
+  "manifest_version": 3,
+  "name": "CaptureQA",
+  "version": "0.1.0",
+  "description": "Local video evidence for QA and developers.",
+  "minimum_chrome_version": "116",
+  "permissions": [
+    "tabCapture",
+    "offscreen",
+    "downloads"
+  ],
+  "action": {
+    "default_popup": "popup.html"
+  },
+  "background": {
+    "service_worker": "background.js",
+    "type": "module"
+  }
+}
