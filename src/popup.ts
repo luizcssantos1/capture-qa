@@ -1,0 +1,9 @@
+const el=(id:string)=>document.getElementById(id)!;
+const lang=el('lang') as HTMLSelectElement;
+const buttons=['start','pause','stop'] as const;
+let state='idle', pending=false;
+const labels={en:{desc:'Record the current tab locally. Video only · WebM · 200 MB soft limit.',start:'Start recording',pause:'Pause',resume:'Resume',stop:'Stop & save',idle:'Ready',recording:'Recording',paused:'Paused',saving:'Saving',starting:'Starting'},pt:{desc:'Grave a aba atual localmente. Apenas vídeo · WebM · limite aproximado de 200 MB.',start:'Iniciar gravação',pause:'Pausar',resume:'Retomar',stop:'Parar e salvar',idle:'Pronto',recording:'Gravando',paused:'Pausado',saving:'Salvando',starting:'Iniciando'}};
+lang.value=localStorage.getItem('lang')||(navigator.language.startsWith('pt')?'pt':'en');
+function render(){const l=labels[lang.value==='pt'?'pt':'en'];document.documentElement.lang=lang.value;el('desc').textContent=l.desc;el('start').textContent=l.start;el('pause').textContent=state==='paused'?l.resume:l.pause;el('stop').textContent=l.stop;el('status').textContent=l[state as keyof typeof l]||state;for(const b of buttons)(el(b) as HTMLButtonElement).disabled=pending||(b==='start'?state!=='idle':!['recording','paused'].includes(state));}
+async function send(action:string){if(pending)return;pending=true;render();try{const r=await chrome.runtime.sendMessage({target:'background',action});if(r.error)throw Error(r.error);state=r.state;}catch(e){state=String(e);}finally{pending=false;render();}}
+lang.onchange=()=>{localStorage.setItem('lang',lang.value);render();};for(const b of buttons)el(b).onclick=()=>void send(b);render();void send('status');setInterval(()=>{if(!pending&&['idle','recording','paused','saving','starting'].includes(state))void send('status');},1500);
