@@ -1,7 +1,15 @@
 name: Build
-on: [push, pull_request]
+on:
+  push:
+    branches-ignore: [main]
+  pull_request:
+permissions:
+  contents: read
 jobs:
+  tests:
+    uses: ./.github/workflows/unit-tests.yml
   build:
+    needs: tests
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
