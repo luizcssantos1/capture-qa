@@ -15,7 +15,7 @@ beforeEach(()=>{
  if(m.action==='start')recorderState='recording';
  if(m.action==='pause')recorderState=recorderState==='paused'?'recording':'paused';
  if(m.action==='stop')recorderState='idle';
- return {state:recorderState,format:m.format||'webm',elapsedMs:2000,bytes:1048576,frames:10};
+ return {state:recorderState,format:m.format||'webm',source:m.source||'tab',elapsedMs:2000,bytes:1048576};
  })},tabs:{query:vi.fn().mockResolvedValue([{id:42,windowId:7}]),onActivated:{addListener:vi.fn()}},sidePanel:{open:vi.fn().mockResolvedValue(undefined)},storage:{local:{get:vi.fn().mockResolvedValue({lang:'pt'}),set:vi.fn().mockResolvedValue(undefined)},onChanged:{addListener:(fn:any)=>onLanguage=fn}}};
  vi.stubGlobal('chrome',api);vi.spyOn(window,'close').mockImplementation(()=>{});
 });
@@ -23,6 +23,8 @@ afterEach(()=>{vi.restoreAllMocks();vi.unstubAllGlobals();document.body.innerHTM
 describe('Shared popup and side panel UI',()=>{
  it('shows setup and hides inactive controls',async()=>{await mount();expect(el('setup').hidden).toBe(false);expect(el('active').hidden).toBe(true);expect(el('open-panel').hidden).toBe(true);});
  it('switches formats and displays only the matching hint',async()=>{await mount();(document.querySelector('[data-format=mp4]') as HTMLElement).click();expect(el('format-note').textContent).toContain('MP4');expect(localStorage.getItem('format')).toBe('mp4');(document.querySelector('[data-format=webm]') as HTMLElement).click();expect(el('format-note').hidden).toBe(true);});
+ it('removes GIF and migrates the saved preference',async()=>{localStorage.setItem('format','gif');await mount();expect(document.querySelector('[data-format=gif]')).toBeNull();expect(localStorage.getItem('format')).toBe('webm');});
+ it('selects window capture with explicit warning',async()=>{await mount();(document.querySelector('[data-source=window]') as HTMLElement).click();expect(el('source-note').textContent).toContain('várias abas');el('start').click();expect(api.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({action:'start',source:'window'}));await vi.waitFor(()=>expect(el('active-source').textContent).toBe('Janela'));});
  it('starts recording and opens side panel from the click',async()=>{await mount();(el('ticket') as HTMLInputElement).value='BUG-42';el('start').click();expect(api.sidePanel.open).toHaveBeenCalledWith({windowId:7});expect(api.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({action:'start',ticket:'BUG-42',tabId:42}));await vi.waitFor(()=>expect(window.close).toHaveBeenCalled());});
  it('keeps popup usable if side panel opening fails',async()=>{api.sidePanel.open.mockRejectedValueOnce(new Error('unsupported'));await mount();el('start').click();await vi.waitFor(()=>expect(el('panel-note').textContent).toContain('Não foi possível'));expect(window.close).not.toHaveBeenCalled();expect(el('active').hidden).toBe(false);});
  it('controls recording from the side panel without reopening it',async()=>{await mount(true);el('start').click();await vi.waitFor(()=>expect(el('status-text').textContent).toBe('Gravando'));expect(api.sidePanel.open).not.toHaveBeenCalled();el('pause').click();await vi.waitFor(()=>expect(el('pause').textContent).toBe('Retomar'));el('pause').click();await vi.waitFor(()=>expect(el('status-text').textContent).toBe('Gravando'));el('stop').click();await vi.waitFor(()=>expect(el('status-text').textContent).toBe('Pronto'));});
