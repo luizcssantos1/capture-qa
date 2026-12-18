@@ -21,7 +21,7 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
    resolve(id);
   });
  });
- return chrome.runtime.sendMessage({target:'recorder',action:'start',streamId});
+ return chrome.runtime.sendMessage({target:'recorder',action:'start',streamId,format:m.format});
  }
  return chrome.runtime.sendMessage({target:'recorder',action:m.action});
  })().then(reply,e=>reply({error:String(e)}));
