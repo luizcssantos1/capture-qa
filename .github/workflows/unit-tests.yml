@@ -1,0 +1,38 @@
+name: Unit tests
+on:
+  workflow_call:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  unit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - name: Run unit tests and coverage
+        run: |
+          mkdir -p reports
+          npm run test:ci
+      - name: Coverage summary
+        if: always()
+        run: |
+          if [ -f coverage/coverage-summary.json ]; then
+            node --input-type=commonjs -e 'const c=require("./coverage/coverage-summary.json").total; console.log("## Unit test coverage\n\n| Metric | Coverage |\n|---|---:|"); for(const k of ["lines","statements","functions","branches"]) console.log("| "+k+" | "+c[k].pct+"% |");' >> "$GITHUB_STEP_SUMMARY"
+          fi
+      - name: Upload JUnit and coverage reports
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: unit-test-reports
+          path: |
+            reports/
+            coverage/
+          if-no-files-found: warn
+          retention-days: 14
