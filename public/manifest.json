@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "CaptureQA",
-  "version": "0.5.0",
-  "description": "Local video evidence for QA and developers.",
+  "version": "0.6.0",
+  "description": "Local video evidence from browser tabs and windows.",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",
