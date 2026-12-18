@@ -8,7 +8,8 @@ function pauseClock(){if(runningSince){elapsed+=Date.now()-runningSince;runningS
 
 const MAX_BYTES=200*1024*1024;
 let bytes=0;
-function cleanup(){pauseClock();if(timer!==undefined)clearInterval(timer);timer=undefined;video?.pause();if(video)video.srcObject=null;video=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;recorder=undefined;gif=undefined;chunks=[];bytes=0;frames=0;gifPaused=false;busy=false;}
+function notifyState(){void chrome.runtime.sendMessage({target:'background',action:'state-changed'}).catch(()=>{});}
+function cleanup(){pauseClock();if(timer!==undefined)clearInterval(timer);timer=undefined;video?.pause();if(video)video.srcObject=null;video=undefined;stream?.getTracks().forEach(t=>t.stop());stream=undefined;recorder=undefined;gif=undefined;chunks=[];bytes=0;frames=0;gifPaused=false;busy=false;queueMicrotask(notifyState);}
 async function save(blob:Blob,ext:string){const url=URL.createObjectURL(blob);const d=new Date();const stamp=[d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-')+'_'+[d.getHours(),d.getMinutes(),d.getSeconds()].map(x=>String(x).padStart(2,'0')).join('-');const filename=(ticket||'captureqa')+'_'+stamp+'.'+ext;try{const result=await chrome.runtime.sendMessage({target:'background',action:'download',url,filename});if(result.error)throw Error(result.error);downloadName=filename;downloadAt=Date.now();}finally{setTimeout(()=>URL.revokeObjectURL(url),60000);}}
 async function stopGif(){if(!gif||saving)return;saving=true;pauseClock();if(timer!==undefined)clearInterval(timer);try{if(frames){gif.finish();await save(new Blob([new Uint8Array(gif.bytes())],{type:'image/gif'}),'gif');}else errorMessage='No GIF frames captured';}catch(e){errorMessage=String(e);}finally{cleanup();saving=false;}}
 async function start(id:string,selected:string,name:string){
