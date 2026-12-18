@@ -14,3 +14,7 @@ Every push to main builds and uploads an Actions artifact. To publish a prerelea
 ## Floating recording controls
 
 On supported web pages, recording starts a draggable floating overlay with elapsed time, pause/resume, save and hide controls. The overlay may appear in recordings. Hide it and use Alt+Shift+P (pause/resume) or Alt+Shift+S (stop/save), or the popup. Shortcuts can be customized in the browser extension settings. The overlay uses activeTab and scripting permissions, without permanent host access. Restricted pages and cross-origin navigation may prevent injection.
+
+## UI/UX (v0.4.0)
+
+The dark popup uses contextual controls, a WebM/MP4/GIF segmented selector, optional evidence/ticket prefix, active recording time and progress (estimated bytes for video, frame count for GIF). Language changes synchronize with the floating overlay using extension-local storage. The minimize control hides the overlay without stopping or discarding the recording. A download-started notification is shown only after the browser accepts the download request; this does not guarantee the file has finished downloading. Ticket names are sanitized and files remain local.
