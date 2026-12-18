@@ -24,6 +24,7 @@ function render(){
 async function send(action:string){if(pending)return;pending=true;if(action!=='status'){error='';if(action==='start'){download='';state='starting';}}render();try{const r=await chrome.runtime.sendMessage({target:'background',action,format:format,source,ticket:ticket.value,tabId:action==='start'?targetTab?.id:undefined});if(r.error)throw Error(r.error);state=r.state;elapsed=r.elapsedMs||0;bytes=r.bytes||0;activeSource=r.source||source;activeFormat=r.format||format;error=r.errorMessage||'';download=r.downloadName||'';downloadAt=r.downloadAt||0;}catch(e){error=String(e);if(action==='start'){state='idle';if(isPanel)panelNote=lang==='pt'?'Se a captura não iniciar, clique no ícone da extensão na aba desejada.':'If capture fails, click the extension icon on the desired tab.';}}finally{pending=false;render();}}
 button('lang').onclick=()=>{lang=lang==='pt'?'en':'pt';localStorage.setItem('lang',lang);void chrome.storage.local.set({lang});render();};
 for(const b of formats)b.onclick=()=>{format=b.dataset.format!;localStorage.setItem('format',format);render();};
+for(const b of sources)b.onclick=()=>{source=b.dataset.source==='window'?'window':'tab';localStorage.setItem('source',source);render();};
 for(const id of ['pause','stop'])button(id).onclick=()=>void send(id);
 // The call to open() stays in the synchronous user-click stack. No await before it.
 function openPanel(){
