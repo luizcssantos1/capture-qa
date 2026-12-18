@@ -1,13 +1,15 @@
 {
   "manifest_version": 3,
   "name": "CaptureQA",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Local video evidence for QA and developers.",
   "minimum_chrome_version": "116",
   "permissions": [
     "tabCapture",
     "offscreen",
-    "downloads"
+    "downloads",
+    "activeTab",
+    "scripting"
   ],
   "action": {
     "default_popup": "popup.html"
@@ -15,5 +17,19 @@
   "background": {
     "service_worker": "background.js",
     "type": "module"
+  },
+  "commands": {
+    "pause-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+P"
+      },
+      "description": "Pause or resume recording"
+    },
+    "stop-recording": {
+      "suggested_key": {
+        "default": "Alt+Shift+S"
+      },
+      "description": "Stop and save recording"
+    }
   }
 }
