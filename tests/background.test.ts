@@ -16,7 +16,7 @@ beforeEach(async()=>{
  if(m.action==='stop')state='idle';
  return {state};
  })},
- offscreen:{Reason:{USER_MEDIA:'USER_MEDIA'},createDocument:vi.fn().mockResolvedValue(undefined)},
+ offscreen:{Reason:{USER_MEDIA:'USER_MEDIA',DISPLAY_MEDIA:'DISPLAY_MEDIA'},createDocument:vi.fn().mockResolvedValue(undefined)},
  storage:{session:{get:vi.fn(async(k:string)=>({[k]:session[k]})),set:vi.fn(async(v:any)=>Object.assign(session,v)),remove:vi.fn(async(k:string)=>{delete session[k];})}},
  tabs:{query:vi.fn().mockResolvedValue([{id:42,windowId:1}])},
  tabCapture:{getMediaStreamId:vi.fn((_opts:any,cb:any)=>cb('stream-42'))},
@@ -31,9 +31,11 @@ describe('Background message routing',()=>{
  it('starts the selected tab and sets REC',async()=>{
   expect(await send('start',{tabId:42,format:'mp4',ticket:'BUG-42'})).toEqual({state:'recording'});
   expect(api.tabCapture.getMediaStreamId).toHaveBeenCalledWith({targetTabId:42},expect.any(Function));
-  expect(api.runtime.sendMessage).toHaveBeenCalledWith({target:'recorder',action:'start',streamId:'stream-42',format:'mp4',ticket:'BUG-42'});
+  expect(api.runtime.sendMessage).toHaveBeenCalledWith({target:'recorder',action:'start',streamId:'stream-42',format:'mp4',ticket:'BUG-42',source:'tab'});
   expect(session.recordingTab).toBe(42);expect(api.action.setBadgeText).toHaveBeenLastCalledWith({text:'REC'});
  });
+ it('starts window mode without requesting a tab stream',async()=>{expect(await send('start',{source:'window',format:'webm'})).toEqual({state:'recording'});expect(api.tabCapture.getMediaStreamId).not.toHaveBeenCalled();expect(api.runtime.sendMessage).toHaveBeenCalledWith(expect.objectContaining({action:'start',source:'window'}));expect(session.recordingTab).toBeUndefined();});
+ it('rejects legacy GIF before requesting capture',async()=>{expect((await send('start',{format:'gif'})).error).toContain('Invalid format');expect(api.tabCapture.getMediaStreamId).not.toHaveBeenCalled();});
  it('accepts controls from the side panel and updates PAU / REC',async()=>{
   state='recording';const panel={id:'test-id',url:origin+'sidepanel.html'};
   expect(await send('pause',{},panel)).toEqual({state:'paused'});expect(api.action.setBadgeText).toHaveBeenLastCalledWith({text:'PAU'});
