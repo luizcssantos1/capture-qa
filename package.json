@@ -1,6 +1,6 @@
 {
   "name": "capture-qa",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
@@ -11,5 +11,8 @@
     "@types/chrome": "^0.0.287",
     "typescript": "^5.7.2",
     "vite": "^6.0.0"
+  },
+  "dependencies": {
+    "gifenc": "1.0.3"
   }
 }
