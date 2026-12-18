@@ -7,10 +7,10 @@ async function mount(isPanel=false){
  panel=isPanel;const html=readFileSync(isPanel?'sidepanel.html':'popup.html','utf8');
  document.open();document.write(html);document.close();
  await import('../src/popup');
- await vi.waitFor(()=>expect(el('status-text').textContent).toBe('Pronto'));
+ await vi.waitFor(()=>{expect(el('status-text').textContent).toBe('Pronto');expect((el('start') as HTMLButtonElement).disabled).toBe(false);});
 }
 beforeEach(()=>{
- vi.resetModules();localStorage.clear();localStorage.setItem('lang','pt');recorderState='idle';
+ vi.resetModules();vi.spyOn(globalThis,'setInterval').mockImplementation(()=>0 as any);localStorage.clear();localStorage.setItem('lang','pt');recorderState='idle';
  api={runtime:{sendMessage:vi.fn(async(m:any)=>{
  if(m.action==='start')recorderState='recording';
  if(m.action==='pause')recorderState=recorderState==='paused'?'recording':'paused';
