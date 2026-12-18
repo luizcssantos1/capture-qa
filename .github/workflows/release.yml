@@ -12,7 +12,10 @@ on:
 permissions:
   contents: read
 jobs:
+  tests:
+    uses: ./.github/workflows/unit-tests.yml
   build:
+    needs: tests
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.package.outputs.version }}
