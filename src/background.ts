@@ -4,7 +4,7 @@ let starting=false;
 async function ensureOffscreen(){
  const contexts=await chrome.runtime.getContexts({contextTypes:[chrome.runtime.ContextType.OFFSCREEN_DOCUMENT],documentUrls:[chrome.runtime.getURL('offscreen.html')]});
  if(contexts.length)return;
- if(!creating)creating=chrome.offscreen.createDocument({url:'offscreen.html',reasons:[chrome.offscreen.Reason.USER_MEDIA],justification:'Record the user-selected browser tab locally'}).finally(()=>{creating=undefined});
+ if(!creating)creating=chrome.offscreen.createDocument({url:'offscreen.html',reasons:[chrome.offscreen.Reason.USER_MEDIA,chrome.offscreen.Reason.DISPLAY_MEDIA],justification:'Record the user-selected browser tab or window locally'}).finally(()=>{creating=undefined});
  await creating;
 }
 async function recorder(action:string,extra:Record<string,unknown>={}){
@@ -28,7 +28,7 @@ async function status(){
 chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(m.target!=='background'||s.id!==chrome.runtime.id)return;
  (async()=>{
-  if(m.action==='download'){if(s.url!==chrome.runtime.getURL('offscreen.html')||typeof m.url!=='string'||!m.url.startsWith('blob:'+chrome.runtime.getURL(''))||typeof m.filename!=='string'||! /^[\p{L}\p{N}_-]+\.(webm|mp4|gif)$/u.test(m.filename))throw Error('Invalid download request');const downloadId=await chrome.downloads.download({url:m.url,filename:m.filename,conflictAction:'uniquify',saveAs:false});return {downloadId};}
+  if(m.action==='download'){if(s.url!==chrome.runtime.getURL('offscreen.html')||typeof m.url!=='string'||!m.url.startsWith('blob:'+chrome.runtime.getURL(''))||typeof m.filename!=='string'||! /^[\p{L}\p{N}_-]+\.(webm|mp4)$/u.test(m.filename))throw Error('Invalid download request');const downloadId=await chrome.downloads.download({url:m.url,filename:m.filename,conflictAction:'uniquify',saveAs:false});return {downloadId};}
  if(m.action==='state-changed'){
   if(s.url!==chrome.runtime.getURL('offscreen.html'))throw Error('Invalid state notification');
   if(!starting)await status();
@@ -43,14 +43,20 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
    await chrome.storage.session.remove('startError');
    await ensureOffscreen();
    const current=await recorder('status');if(current.state!=='idle')throw Error('Recording already active');
-   const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
-   if(tab?.id===undefined)throw Error('No active tab');
-   if(typeof m.tabId==='number'&&m.tabId!==tab.id)throw Error('Active tab changed; reopen CaptureQA');
-   const streamId=await new Promise<string>((resolve,reject)=>{
-    chrome.tabCapture.getMediaStreamId({targetTabId:tab.id},id=>{const error=chrome.runtime.lastError;if(error||!id){reject(new Error(error?.message||'No media stream ID'));return;}resolve(id);});
-   });
-   await chrome.storage.session.set({recordingTab:tab.id});
-   const result=await recorder('start',{streamId,format:m.format,ticket:m.ticket});
+   const source=m.source||'tab';
+   if(!['tab','window'].includes(source))throw Error('Invalid capture source');
+   if(m.format&&!['webm','mp4'].includes(m.format))throw Error('Invalid format');
+   let streamId:string|undefined;
+   if(source==='tab'){
+    const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
+    if(tab?.id===undefined)throw Error('No active tab');
+    if(typeof m.tabId==='number'&&m.tabId!==tab.id)throw Error('Active tab changed; reopen CaptureQA');
+    streamId=await new Promise<string>((resolve,reject)=>{
+     chrome.tabCapture.getMediaStreamId({targetTabId:tab.id},id=>{const error=chrome.runtime.lastError;if(error||!id){reject(new Error(error?.message||'No media stream ID'));return;}resolve(id);});
+    });
+    await chrome.storage.session.set({recordingTab:tab.id});
+   }else await chrome.storage.session.remove('recordingTab');
+   const result=await recorder('start',{streamId,format:m.format,ticket:m.ticket,source});
    if(result.error)throw Error(result.error);
    await syncState(result);return result;
   }catch(e){await chrome.storage.session.set({startError:String(e)});const current=await recorder('status').catch(()=>null);if(!current||current.state==='idle'){await chrome.storage.session.remove('recordingTab');await chrome.action.setBadgeText({text:''});}throw e;}
