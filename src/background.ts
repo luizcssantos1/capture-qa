@@ -14,7 +14,13 @@ chrome.runtime.onMessage.addListener((m,s,reply)=>{
  if(state.state!=='idle')throw new Error('Recording already active');
  const [tab]=await chrome.tabs.query({active:true,currentWindow:true});
  if(tab?.id===undefined)throw new Error('No active tab');
- const streamId=await chrome.tabCapture.getMediaStreamId({targetTabId:tab.id});
+ const streamId=await new Promise<string>((resolve,reject)=>{
+  chrome.tabCapture.getMediaStreamId({targetTabId:tab.id},id=>{
+   const error=chrome.runtime.lastError;
+   if(error||!id){reject(new Error(error?.message||'No media stream ID'));return;}
+   resolve(id);
+  });
+ });
  return chrome.runtime.sendMessage({target:'recorder',action:'start',streamId});
  }
  return chrome.runtime.sendMessage({target:'recorder',action:m.action});
