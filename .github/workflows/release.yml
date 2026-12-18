@@ -1,0 +1,72 @@
+name: Build and release CaptureQA
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a release for the package version
+        type: boolean
+        default: true
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.package.outputs.version }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: |
+          if [ -f package-lock.json ]; then npm ci; else npm install --no-audit --no-fund; fi
+      - run: npm run typecheck
+      - run: npm run build
+      - name: Validate and package extension
+        id: package
+        shell: bash
+        run: |
+          set -euo pipefail
+          VERSION=$(node -p "require('./package.json').version")
+          node --input-type=commonjs -e 'const fs=require("fs"), p=require("./package.json"), m=require("./dist/manifest.json"); if(p.version!==m.version) throw Error("Version mismatch"); for(const f of [m.action.default_popup,m.background.service_worker,"offscreen.html"]) if(!fs.existsSync("dist/"+f)) throw Error("Missing "+f);'
+          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
+          (cd dist && zip -qr "../capture-qa-v$VERSION.zip" .)
+          unzip -t "capture-qa-v$VERSION.zip"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: capture-qa-v${{ steps.package.outputs.version }}
+          path: capture-qa-v${{ steps.package.outputs.version }}.zip
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main')
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    concurrency:
+      group: release-${{ needs.build.outputs.version }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: capture-qa-v${{ needs.build.outputs.version }}
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          VERSION: ${{ needs.build.outputs.version }}
+          TARGET: ${{ github.sha }}
+        run: |
+          set -euo pipefail
+          TAG="v$VERSION"
+          if [[ "$GITHUB_REF" == refs/tags/* && "$GITHUB_REF_NAME" != "$TAG" ]]; then
+            echo "Tag must match package version"; exit 1
+          fi
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            echo "Release already exists. Increment package and manifest versions."; exit 1
+          fi
+          gh release create "$TAG" "capture-qa-$TAG.zip" --target "$TARGET" --title "CaptureQA $TAG" --generate-notes --prerelease
