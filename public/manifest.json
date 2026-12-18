@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CaptureQA",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local video evidence for QA and developers.",
   "minimum_chrome_version": "116",
   "permissions": [
@@ -9,8 +9,8 @@
     "offscreen",
     "downloads",
     "activeTab",
-    "scripting",
-    "storage"
+    "storage",
+    "sidePanel"
   ],
   "action": {
     "default_popup": "popup.html"
@@ -32,5 +32,8 @@
       },
       "description": "Stop and save recording"
     }
+  },
+  "side_panel": {
+    "default_path": "sidepanel.html"
   }
 }
