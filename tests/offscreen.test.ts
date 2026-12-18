@@ -11,17 +11,14 @@ class FakeRecorder{
  stop(){this.state='inactive';this.ondataavailable?.({data:new Blob(['video'])});void this.onstop?.();}
 }
 const send=(action:string,extra:Record<string,unknown>={})=>new Promise<any>(resolve=>{listener({target:'recorder',action,...extra},{id:'test-id'},resolve);});
-const start=(format='webm',ticket='')=>send('start',{streamId:'test-stream',format,ticket});
+const start=(format='webm',ticket='',source='tab')=>send('start',{streamId:'test-stream',format,ticket,source});
 beforeEach(async()=>{
  vi.resetModules();vi.useFakeTimers();vi.setSystemTime(new Date(2026,11,18,14,30,0));
- track={stop:vi.fn(),onended:undefined};
+ track={stop:vi.fn(),onended:undefined,getSettings:vi.fn(()=>({displaySurface:'window'}))};
  api={runtime:{id:'test-id',onMessage:{addListener:(fn:any)=>listener=fn},sendMessage:vi.fn(async(m:any)=>m.action==='download'?{downloadId:1}:{ok:true})}};
  FakeRecorder.isTypeSupported.mockReturnValue(true);
  vi.stubGlobal('chrome',api);vi.stubGlobal('MediaRecorder',FakeRecorder);
- vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:vi.fn().mockResolvedValue({getTracks:()=>[track],getVideoTracks:()=>[track]})}});
- vi.stubGlobal('window',globalThis);
- const ctx={drawImage:vi.fn(),getImageData:()=>({data:new Uint8ClampedArray([255,0,0,255,0,255,0,255,0,0,255,255,255,255,255,255])})};
- vi.stubGlobal('document',{createElement:(tag:string)=>tag==='video'?{muted:false,srcObject:null,videoWidth:2,videoHeight:2,play:vi.fn().mockResolvedValue(undefined),pause:vi.fn()}:{width:2,height:2,getContext:()=>ctx}});
+ vi.stubGlobal('navigator',{mediaDevices:{getUserMedia:vi.fn().mockResolvedValue({getTracks:()=>[track],getVideoTracks:()=>[track]}),getDisplayMedia:vi.fn().mockResolvedValue({getTracks:()=>[track],getVideoTracks:()=>[track]})}});
  await import('../src/offscreen');
 });
 afterEach(()=>{vi.clearAllTimers();vi.useRealTimers();vi.unstubAllGlobals();});
@@ -37,6 +34,9 @@ describe('Offscreen recorder',()=>{
  it('does not claim success if download fails',async()=>{api.runtime.sendMessage.mockImplementation(async(m:any)=>m.action==='download'?{error:'disk full'}:{ok:true});await start();await send('stop');await vi.advanceTimersByTimeAsync(0);const s=await send('status');expect(s.state).toBe('idle');expect(s.downloadName).toBe('');expect(s.errorMessage).toContain('disk full');});
  it('saves automatically when capture ends',async()=>{await start();track.onended();await vi.advanceTimersByTimeAsync(0);expect((await send('status')).downloadName).toMatch(/\.webm$/);});
  it('recovers after media permission denial',async()=>{(navigator.mediaDevices.getUserMedia as any).mockRejectedValueOnce(new Error('Denied'));expect((await start()).error).toContain('Denied');expect((await send('status')).state).toBe('idle');expect((await start()).state).toBe('recording');});
- it('captures GIF frames, pauses and saves a GIF',async()=>{expect((await start('gif')).state).toBe('recording');vi.advanceTimersByTime(400);expect((await send('status')).frames).toBe(3);await send('pause');vi.advanceTimersByTime(400);expect((await send('status')).frames).toBe(3);await send('pause');vi.advanceTimersByTime(200);expect((await send('status')).frames).toBe(4);await send('stop');await vi.advanceTimersByTimeAsync(0);expect((await send('status')).downloadName).toMatch(/\.gif$/);});
- it('automatically saves at 150 GIF frames',async()=>{await start('gif');await vi.advanceTimersByTimeAsync(30000);expect((await send('status')).state).toBe('idle');expect((await send('status')).downloadName).toMatch(/\.gif$/);});
+ it('rejects legacy GIF format',async()=>{expect((await start('gif')).error).toContain('Invalid format');});
+ it('records a user-selected window without audio',async()=>{const s=await start('webm','','window');expect(s.state).toBe('recording');expect(s.source).toBe('window');expect(navigator.mediaDevices.getDisplayMedia).toHaveBeenCalledWith({audio:false,video:{displaySurface:'window'},monitorTypeSurfaces:'exclude'});expect(navigator.mediaDevices.getUserMedia).not.toHaveBeenCalled();});
+ it('rejects a screen or tab selected instead of a window',async()=>{track.getSettings.mockReturnValue({displaySurface:'monitor'});expect((await start('webm','','window')).error).toContain('Select a browser window');expect(track.stop).toHaveBeenCalled();expect((await send('status')).state).toBe('idle');});
+ it('recovers when the window picker is cancelled',async()=>{(navigator.mediaDevices.getDisplayMedia as any).mockRejectedValueOnce(new Error('Permission dismissed'));expect((await start('webm','','window')).error).toContain('Permission dismissed');expect((await send('status')).state).toBe('idle');expect((await start()).state).toBe('recording');});
+ it('saves a window recording when sharing ends',async()=>{await start('mp4','','window');track.onended();await vi.advanceTimersByTimeAsync(0);expect((await send('status')).downloadName).toMatch(/\.mp4$/);});
 });
