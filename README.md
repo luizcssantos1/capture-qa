@@ -16,3 +16,16 @@ Every push to main builds and uploads an Actions artifact. To publish a prerelea
 Start a recording from the popup. CaptureQA requests a browser-native side panel in the current window, outside the recorded tab's DOM. The panel shares the popup's recording UI, language, ticket field, format selector, elapsed time, progress, pause/resume and stop/save controls. Navigate within the captured tab, including between origins, without needing content-script reinjection. The panel reduces viewport width and may affect responsive layouts. Closing it does not stop recording. Reopen it from the popup during a recording. If opening fails or the browser lacks support, use the popup or Alt+Shift+P (pause/resume) and Alt+Shift+S (stop/save). The extension icon shows REC or PAU. New capture attempts from the panel may require invoking the extension action again on the intended tab.
 
 CaptureQA uses no permanent host permissions or page script injection. All recordings remain local. WebM, native MP4 where supported, and GIF (5 FPS, up to 150 frames) are available. The download feedback confirms initiation, not completion. Browser-specific behavior and navigation require manual testing.
+
+## Unit tests
+
+```sh
+npm install
+npm test
+npm run test:watch
+npm run test:coverage
+```
+
+Vitest tests live in `tests/`: background message routing and permissions, recording and file saving, popup and side panel UI. Tests use browser API mocks and jsdom; they do not replace real Chromium tests for navigation, user gestures, capture or codecs. Coverage includes all source files; no minimum threshold is enforced until a baseline is measured.
+
+The reusable **Unit tests** workflow can be run manually and is called by both the feature/PR build and the main/tag/manual release pipeline. A failed test blocks compilation and release. Reports (JUnit XML, HTML, LCOV and JSON summary) are available as the `unit-test-reports` artifact for 14 days, with coverage in the Actions summary. Main pushes use the release pipeline rather than duplicating the separate Build workflow.
