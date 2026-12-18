@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "CaptureQA",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Local video evidence for QA and developers.",
   "minimum_chrome_version": "116",
   "permissions": [
