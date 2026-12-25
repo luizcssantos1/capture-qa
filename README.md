@@ -1,5 +1,7 @@
 # CaptureQA
 
+**[Manual operacional / Operations handbook](docs/OPERATIONS.md)** — contas, responsabilidades, processos, execução, validação e recuperação.
+
 **English** · [Português (Brasil)](README.pt-BR.md)
 
 [![Build and tests](https://github.com/luizcssantos1/capture-qa/actions/workflows/release.yml/badge.svg?branch=main)](https://github.com/luizcssantos1/capture-qa/actions/workflows/release.yml)
